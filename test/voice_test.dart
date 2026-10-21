@@ -97,4 +97,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('server: the AI server is not answering'), findsOneWidget);
   });
+
+  voiceTest('speech is counted against the limit, pauses are not', (tester, backend) async {
+    backend.emit(PhaseChanged('listening'));
+    backend.emit(SpeechBoundary(started: true));
+    // Four seconds of speech at 20 samples a second, with a quiet second in
+    // the middle that must not count.
+    for (var i = 0; i < 80; i++) {
+      backend.emit(LevelSample(-30, -55));
+    }
+    for (var i = 0; i < 20; i++) {
+      backend.emit(LevelSample(-52, -55));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('4 of 15 s · pause for a second to finish'), findsOneWidget);
+  });
 }

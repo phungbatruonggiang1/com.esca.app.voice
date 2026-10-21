@@ -142,6 +142,17 @@ class VoiceController extends ChangeNotifier {
   /// owns the decision.
   static const waitForSpeech = Duration(seconds: 20);
 
+  /// Matches esca-voiced's --max-seconds: the most speech one utterance may
+  /// hold, pauses not counted. Only used to show how much is left.
+  static const maxSpeech = Duration(seconds: 15);
+
+  /// esca-voiced's speech margin: a level this far above the floor is
+  /// speech, to the detector and so to the waveform and the speech clock.
+  static const speechMarginDb = 9.0;
+
+  /// The spacing of Level samples: esca-voiced sends twenty a second.
+  static const levelPeriod = Duration(milliseconds: 50);
+
   /// Six seconds of the 20 Hz level stream.
   static const levelHistory = 120;
 
@@ -153,6 +164,7 @@ class VoiceController extends ChangeNotifier {
   String _error = '';
   double _floorDb = -90;
   DateTime? _listeningSince;
+  Duration _speech = Duration.zero;
   final _levels = ListQueue<double>();
   final _heard = ListQueue<Transcript>();
 
@@ -166,6 +178,12 @@ class VoiceController extends ChangeNotifier {
   String get error => _error;
   double get floorDb => _floorDb;
   DateTime? get listeningSince => _listeningSince;
+
+  /// Speech heard so far in this utterance, counted the way the detector
+  /// counts it: level samples above the floor by the speech margin, so the
+  /// pauses inside a sentence do not use up the limit. An estimate from the
+  /// level stream, close to but not exactly the service's own count.
+  Duration get speech => _speech;
   List<double> get levels => List.unmodifiable(_levels);
 
   /// Newest first.
@@ -212,6 +230,7 @@ class VoiceController extends ChangeNotifier {
     _phase = phase;
     if (phase == 'listening') {
       _levels.clear();
+      _speech = Duration.zero;
       _error = '';
       _listeningSince = DateTime.now();
     } else {
@@ -226,6 +245,7 @@ class VoiceController extends ChangeNotifier {
         _setPhase(phase);
       case LevelSample(:final db, :final floorDb):
         _floorDb = floorDb;
+        if (_speaking && db > floorDb + speechMarginDb) _speech += levelPeriod;
         _levels.addLast(db);
         while (_levels.length > levelHistory) {
           _levels.removeFirst();

@@ -173,6 +173,19 @@ class _Hint extends StatelessWidget {
       );
     }
 
+    // While someone talks: how much of the limit the sentence has used.
+    // Rebuilt from the level stream, which is what the count moves with.
+    if (controller.phase == 'listening' && controller.speaking) {
+      return ValueListenableBuilder<int>(
+        valueListenable: controller.levelTick,
+        builder: (context, tick, child) {
+          final used = controller.speech.inSeconds;
+          final max = VoiceController.maxSpeech.inSeconds;
+          return Text('$used of $max s · pause for a second to finish', style: style);
+        },
+      );
+    }
+
     final hint = switch (controller.phase) {
       'preparing' => 'Checking the AI server and opening the microphone',
       'prompting' => 'The microphone opens right after the prompt',
@@ -294,6 +307,8 @@ class _MicOrbState extends State<_MicOrb> with SingleTickerProviderStateMixin {
                   ),
                 if (phase == 'listening' && c.listeningSince != null && !c.speaking)
                   _CountdownRing(since: c.listeningSince!, size: size + 20, color: color),
+                if (phase == 'listening' && c.speaking)
+                  _SpeechRing(controller: c, size: size + 20, color: color),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
                   width: size - 40,
@@ -394,6 +409,37 @@ class _CountdownRingState extends State<_CountdownRing> with SingleTickerProvide
   }
 }
 
+/// How much of the speech limit the sentence has used, filling as it goes.
+class _SpeechRing extends StatelessWidget {
+  const _SpeechRing({required this.controller, required this.size, required this.color});
+
+  final VoiceController controller;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: controller.levelTick,
+      builder: (context, tick, child) {
+        final used = controller.speech.inMilliseconds / VoiceController.maxSpeech.inMilliseconds;
+        return SizedBox(
+          width: size,
+          height: size,
+          child: CircularProgressIndicator(
+            value: used.clamp(0.0, 1.0),
+            strokeWidth: 4,
+            // Amber for the last few seconds, so running out is no surprise.
+            color: used > 0.8 ? EscaColors.warn : color,
+            backgroundColor: color.withValues(alpha: 0.12),
+            strokeCap: StrokeCap.round,
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// Recent levels as mirrored bars, drawn between the room's own noise floor
 /// and 0 dBFS so a loud room does not peg it full. A bar turns teal once it
 /// clears the floor by the margin that counts as speech, which makes the
@@ -402,9 +448,6 @@ class _WaveformPainter extends CustomPainter {
   _WaveformPainter(this.controller) : super(repaint: controller.levelTick);
 
   final VoiceController controller;
-
-  /// esca-voiced's speech margin above the floor.
-  static const _speechMarginDb = 9.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -428,7 +471,7 @@ class _WaveformPainter extends CustomPainter {
           Rect.fromLTRB(x, mid - half, x + barWidth, mid + half),
           Radius.circular(barWidth / 2),
         ),
-        index >= 0 && db > floor + _speechMarginDb ? loud : quiet,
+        index >= 0 && db > floor + VoiceController.speechMarginDb ? loud : quiet,
       );
     }
   }
