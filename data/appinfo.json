@@ -1,6 +1,6 @@
 {
   "id": "vn.sparc.esca.voiceapp",
-  "title": "Voice",
+  "title": "ESCA Assistant",
   "type": "native",
   "main": "/usr/bin/esca-voiceapp",
   "user": "weston",

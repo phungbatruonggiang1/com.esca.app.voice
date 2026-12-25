@@ -1,7 +1,7 @@
 name: esca_voice
-description: ESCA voice -- press to talk, read what was heard, hear it read back.
+description: "ESCA Assistant: chat and voice with the language model on the board, which asks before it acts."
 publish_to: none
-version: 0.2.0
+version: 0.3.0
 
 environment:
   sdk: ">=3.6.0 <4.0.0"

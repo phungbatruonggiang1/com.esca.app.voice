@@ -1,45 +1,29 @@
-# ESCA Voice — the application
+# ESCA Assistant
 
-Press to talk, watch the waveform, read back what was heard.
+Chat and voice with the language model on the DX-U2100 (design board 5).
+ESCA answers from the board's services through esca-llmd's tools; anything
+that would act on a device is proposed as a plan and runs only once
+approved, each step checked again by esca-guardd.
 
-A Flutter application, talking to `esca-voiced` over D-Bus.
+| View | Shows |
+|---|---|
+| Chat | Conversations; the answer written sentence by sentence (Llm1 `Token`), what ESCA is checking (`ToolCalled`), plans to approve (`PlanProposed`, `ApprovePlan`) |
+| Voice | Listening with the microphone level (Voice1 `StartListening`, `Level`), what was heard (`Transcript`), the spoken answer (`AssistantTurn` and Llm1 `Token`) |
+| What ESCA can do | Examples by subject; a tap asks it |
+| Settings | The model and its speed (Llm1 `GetState`), wake word, speaking replies, which tool groups ESCA may use, chat history |
 
-## The button does not become a waveform until it is real
+Typed questions go to Llm1 in this application's own session and, when
+"Speak replies" is on, the answer is read out with Voice1 `Say`. Spoken
+questions go through esca-voiced, which hands them to Llm1 itself.
 
-The screen shows **Press to talk** until `esca-voiced` reports
-`listening` — microphone open, server answering. Only then does the top
-half become a waveform and invite someone to speak.
+Settings of this application and, when the `assistant.history` preference
+is on, the conversations are kept in `$XDG_DATA_HOME/esca/assistant/`.
+`--voice` on the command line opens it listening (the wake word, the Home
+voice button).
 
-That is the whole reason the service has a `preparing` state. A dead link
-found while nobody is talking is a line of red text; found afterwards, it
-is a sentence spoken into nothing and a silence where the answer should be.
-
-```
-PRESS TO TALK   →  PREPARING...  →  [waveform]  →  TRANSCRIBING...  →  text
-     idle            checking         listening        sending
-```
-
-The waveform is drawn between the noise floor the service is tracking and
-0 dBFS, not from silence, so a loud room does not peg it full. Bars go
-blue once the level clears the floor by the margin that counts as speech,
-which makes the detector's own decision visible rather than hidden.
-
-**Read back** sends the last transcript to `Say()`, which fetches WAV
-from the server and plays it. It is the shortest honest test of the whole
-round trip, and it exercises text to speech without needing a keyboard.
-
-## Layout
-
-    lib/voice.dart          the service over D-Bus, and the screen's state
-    lib/voice_screen.dart   the microphone, the waveform, what was heard
-    lib/kit/                the shared ESCA look
-    data/appinfo.json       what esca-appmanager reads to launch this
-
-Launch: `esca-appctl launch vn.sparc.esca.voiceapp`, or press its tile in
-ESCA Home. Leaving mid-session stops listening first.
-
-The `Level` signal arrives twenty times a second and repaints the waveform
-alone; the rest of the screen rebuilds only when something else changes.
+The overlay over another application (E3) needs the overlay layer of
+esca-overlay.so, which a Flutter window cannot bind; it is not part of this
+application yet.
 
 ## Building and testing on the development host
 
@@ -47,13 +31,5 @@ alone; the rest of the screen rebuilds only when something else changes.
     flutter analyze
     flutter test
 
-The tests drive the screen against a fake service, so they need neither the
-board nor the bus. `pubspec.lock` is committed: the Yocto build resolves the
-same package versions the tests ran against.
-
-On the board the bundle is built by its recipe in `meta-sparc-esca`
-(`esca-flutter-app.inc`), run by `ivi-homescreen` inside the Weston session,
-and started by `esca-appmanagerd` through the launcher in `/usr/bin`.
-
-`lib/kit/` is the shared ESCA look, copied identically into every
-application. Change one copy, copy it to the others.
+`test_screenshots/` renders each view in both themes. The Raspberry Pi 4
+voice application stays on the `flutter` branch.
